@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db.session import create_engine_and_sessionmaker
+from app.schemas.analytics import AnalyticsOverviewResponse, AnalyticsRange
 from app.schemas.rules import (
     Alert,
     AlertActionRequest,
@@ -38,6 +39,7 @@ from app.schemas.telemetry import (
     TelemetrySummaryResponse,
     TimeWindow,
 )
+from app.services.analytics_service import AnalyticsService
 from app.services.rules_engine import RulesEngine
 from app.services.telemetry_store import TelemetryStore
 from app.services.ws_manager import TelemetryWebSocketManager
@@ -65,6 +67,7 @@ async def lifespan(app: FastAPI):
     app.state.telemetry_store = store
     app.state.ws_manager = ws_manager
     app.state.rules_engine = rules_engine
+    app.state.analytics_service = AnalyticsService(store=store, rules_engine=rules_engine)
 
     try:
         yield
@@ -225,6 +228,46 @@ async def resolve_alert(
     if updated is None:
         raise HTTPException(status_code=404, detail=f"Alert '{alert_id}' not found")
     return updated
+
+
+@app.get("/api/v1/analytics/overview", response_model=AnalyticsOverviewResponse)
+async def get_analytics_overview(
+    range_key: Annotated[AnalyticsRange, Query(alias="range")] = "24h",
+) -> AnalyticsOverviewResponse:
+    analytics: AnalyticsService = app.state.analytics_service
+    return await analytics.get_overview(range_key=range_key)
+
+
+@app.get("/api/v1/reports/export.csv")
+async def export_report_csv(
+    range_key: Annotated[AnalyticsRange, Query(alias="range")] = "24h",
+) -> Response:
+    analytics: AnalyticsService = app.state.analytics_service
+    overview = await analytics.get_overview(range_key=range_key)
+    csv_text = analytics.build_csv_report(overview)
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="agripulse-report-{range_key}.csv"'
+        },
+    )
+
+
+@app.get("/api/v1/reports/export.pdf")
+async def export_report_pdf(
+    range_key: Annotated[AnalyticsRange, Query(alias="range")] = "24h",
+) -> Response:
+    analytics: AnalyticsService = app.state.analytics_service
+    overview = await analytics.get_overview(range_key=range_key)
+    pdf_bytes = analytics.build_pdf_report(overview)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="agripulse-report-{range_key}.pdf"'
+        },
+    )
 
 
 @app.websocket("/ws/telemetry")

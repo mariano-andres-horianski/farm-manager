@@ -7,7 +7,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: "Farm Map", href: "/map" },
   { label: "Telemetry", href: "/telemetry" },
   { label: "Rules & Alerts", href: "/rules" },
-  { label: "Analytics", href: "#analytics" },
+  { label: "Analytics", href: "/analytics" },
 ];
 
 export function AppHeader() {
