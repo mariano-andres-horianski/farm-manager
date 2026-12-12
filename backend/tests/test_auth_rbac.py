@@ -156,3 +156,27 @@ def test_rbac_matrix_and_field_operator_zone_scoping() -> None:
             ).status_code
             == 403
         )
+
+        # Simulator clock & fault controls: admin only
+        for non_admin_h in (agro_h, oper_h):
+            assert client.get("/api/v1/sim/clock", headers=non_admin_h).status_code == 403
+            assert (
+                client.patch(
+                    "/api/v1/sim/clock",
+                    json={"time_scale": 10.0},
+                    headers=non_admin_h,
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    "/api/v1/sim/faults",
+                    json={
+                        "fault_type": "heatwave",
+                        "target_id": "farm",
+                        "active": True,
+                    },
+                    headers=non_admin_h,
+                ).status_code
+                == 403
+            )
