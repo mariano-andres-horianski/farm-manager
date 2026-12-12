@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     """Configuration loaded from environment variables."""
 
     database_url: str = "postgresql+asyncpg://agripulse:agripulse_dev@db:5432/agripulse"
+    db_enabled: bool = True
     redis_url: str = "redis://redis:6379/0"
     simulator_base_url: str = "http://simulator:8001"
     ingest_api_key: str = "dev-device-ingest-key"

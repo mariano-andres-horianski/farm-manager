@@ -19,7 +19,8 @@ export function PrimaryNav({ items }: PrimaryNavProps) {
     <nav aria-label="Primary">
       <ul className="flex items-center gap-3 text-xs text-slate-300 sm:gap-6 sm:text-sm">
         {items.map((item) => {
-          const isRoute = item.href === "/" || item.href.startsWith("/map");
+          const isRoute =
+            item.href.startsWith("/") && !item.href.includes("#");
           const isActive = isRoute && pathname === item.href;
 
           return (

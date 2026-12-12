@@ -5,8 +5,8 @@ import { SimulatorDrawerSlot } from "@/components/layout/SimulatorDrawerSlot";
 const NAV_ITEMS: readonly NavItem[] = [
   { label: "Overview", href: "/" },
   { label: "Farm Map", href: "/map" },
-  { label: "Telemetry", href: "/#telemetry" },
-  { label: "Rules & Alerts", href: "#rules" },
+  { label: "Telemetry", href: "/telemetry" },
+  { label: "Rules & Alerts", href: "/rules" },
   { label: "Analytics", href: "#analytics" },
 ];
 
