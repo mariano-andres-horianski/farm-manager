@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { AlertCenterPanel } from "@/components/rules/AlertCenterPanel";
 import { RuleBuilderForm } from "@/components/rules/RuleBuilderForm";
 import { RuleListPanel } from "@/components/rules/RuleListPanel";
@@ -18,6 +19,7 @@ const WS_URL =
   process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8010/ws/telemetry";
 
 export function RulesAndAlertsView() {
+  const { token, user } = useAuth();
   const [rules, setRules] = useState<AutomationRule[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [commands, setCommands] = useState<CommandEvent[]>([]);
@@ -29,11 +31,16 @@ export function RulesAndAlertsView() {
   const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const canManageRules =
+    user?.role === "admin" || user?.role === "agronomist";
+
   const fetchAll = useCallback(async () => {
+    if (!token) return;
     try {
+      const authHeaders = { Authorization: `Bearer ${token}` };
       const [rulesRes, alertsRes] = await Promise.all([
-        fetch(`${API_URL}/api/v1/rules`),
-        fetch(`${API_URL}/api/v1/alerts`),
+        fetch(`${API_URL}/api/v1/rules`, { headers: authHeaders }),
+        fetch(`${API_URL}/api/v1/alerts`, { headers: authHeaders }),
       ]);
       if (!rulesRes.ok || !alertsRes.ok) {
         throw new Error("Backend rules/alerts endpoint returned an error");
@@ -48,7 +55,7 @@ export function RulesAndAlertsView() {
         err instanceof Error ? err.message : "Failed to load rules and alerts",
       );
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     void fetchAll();
@@ -110,9 +117,13 @@ export function RulesAndAlertsView() {
   }, []);
 
   async function handleCreateRule(payload: AutomationRuleCreate) {
+    if (!token) return;
     const res = await fetch(`${API_URL}/api/v1/rules`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(`Create rule failed: HTTP ${res.status}`);
@@ -121,11 +132,15 @@ export function RulesAndAlertsView() {
   }
 
   async function handleToggleEnabled(rule: AutomationRule) {
+    if (!token) return;
     setBusyRuleId(rule.id);
     try {
       const res = await fetch(`${API_URL}/api/v1/rules/${rule.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ enabled: !rule.enabled }),
       });
       if (res.ok) await fetchAll();
@@ -135,10 +150,12 @@ export function RulesAndAlertsView() {
   }
 
   async function handleEvaluateNow(ruleId: string) {
+    if (!token) return;
     setBusyRuleId(ruleId);
     try {
       const res = await fetch(`${API_URL}/api/v1/rules/${ruleId}/evaluate`, {
         method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const result = (await res.json()) as RuleEvaluationResult;
@@ -151,10 +168,12 @@ export function RulesAndAlertsView() {
   }
 
   async function handleDeleteRule(ruleId: string) {
+    if (!token) return;
     setBusyRuleId(ruleId);
     try {
       const res = await fetch(`${API_URL}/api/v1/rules/${ruleId}`, {
         method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) await fetchAll();
     } finally {
@@ -163,11 +182,15 @@ export function RulesAndAlertsView() {
   }
 
   async function handleAcknowledge(alertId: string, note: string) {
+    if (!token) return;
     setBusyAlertId(alertId);
     try {
       await fetch(`${API_URL}/api/v1/alerts/${alertId}/acknowledge`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ note: note.trim() || null }),
       });
       await fetchAll();
@@ -177,11 +200,15 @@ export function RulesAndAlertsView() {
   }
 
   async function handleResolve(alertId: string, note: string) {
+    if (!token) return;
     setBusyAlertId(alertId);
     try {
       await fetch(`${API_URL}/api/v1/alerts/${alertId}/resolve`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ note: note.trim() || null }),
       });
       await fetchAll();
@@ -211,13 +238,15 @@ export function RulesAndAlertsView() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowBuilder((v) => !v)}
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
-        >
-          {showBuilder ? "Close Builder" : "+ New Rule"}
-        </button>
+        {canManageRules && (
+          <button
+            type="button"
+            onClick={() => setShowBuilder((v) => !v)}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+          >
+            {showBuilder ? "Close Builder" : "+ New Rule"}
+          </button>
+        )}
       </section>
 
       {error && <ServiceAlertBanner error={error} />}
@@ -261,7 +290,7 @@ export function RulesAndAlertsView() {
         </article>
       </section>
 
-      {showBuilder && (
+      {canManageRules && showBuilder && (
         <RuleBuilderForm
           onCreateRule={handleCreateRule}
           onCancel={() => setShowBuilder(false)}
@@ -301,6 +330,7 @@ export function RulesAndAlertsView() {
         />
         <RuleListPanel
           rules={rules}
+          canManageRules={canManageRules}
           busyRuleId={busyRuleId}
           evalResults={evalResults}
           onToggleEnabled={handleToggleEnabled}

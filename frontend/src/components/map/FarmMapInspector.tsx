@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 interface FarmMapInspectorProps {
   devices: SimulatorDevice[];
   selectedDevice: SimulatorDevice | null;
+  canControl: boolean;
   onSelectDevice: (deviceId: string) => void;
   onSendCommand: (
     deviceId: string,
@@ -27,6 +28,7 @@ const STATUS_DOT: Record<SimulatorDevice["status"], string> = {
 export function FarmMapInspector({
   devices,
   selectedDevice,
+  canControl,
   onSelectDevice,
   onSendCommand,
   busyDeviceId,
@@ -66,6 +68,7 @@ export function FarmMapInspector({
               <DeviceQuickControls
                 device={selectedDevice}
                 busy={busyDeviceId === selectedDevice.id}
+                canControl={canControl}
                 onSendCommand={onSendCommand}
               />
               {commandFeedback && (

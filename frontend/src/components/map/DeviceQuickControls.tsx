@@ -5,6 +5,7 @@ import type { SimulatorDevice } from "@/components/dashboard/DeviceCard";
 interface DeviceQuickControlsProps {
   device: SimulatorDevice;
   busy: boolean;
+  canControl?: boolean;
   onSendCommand: (
     deviceId: string,
     action: string,
@@ -15,9 +16,18 @@ interface DeviceQuickControlsProps {
 export function DeviceQuickControls({
   device,
   busy,
+  canControl = true,
   onSendCommand,
 }: DeviceQuickControlsProps) {
   const isOffline = device.status === "offline";
+
+  if (!canControl && (device.family === "irrigation" || device.family === "greenhouse")) {
+    return (
+      <p className="mt-3 text-xs text-amber-300/90">
+        Actuator controls are read-only for Agronomist. Switch to Admin or Operator to dispatch commands.
+      </p>
+    );
+  }
 
   if (device.family === "irrigation") {
     const isOpen = device.actuators.valve_state === "OPEN";

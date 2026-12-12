@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import type {
   TelemetryReading,
   TelemetryWsEnvelope,
@@ -19,6 +20,7 @@ export interface TelemetryStreamState {
 }
 
 export function useTelemetryStream(): TelemetryStreamState {
+  const { token, user } = useAuth();
   const [latestByDevice, setLatestByDevice] = useState<
     Record<string, TelemetryReading>
   >({});
@@ -28,16 +30,25 @@ export function useTelemetryStream(): TelemetryStreamState {
   const [lastUpdateAt, setLastUpdateAt] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!token || !user) {
+      setLatestByDevice({});
+      return;
+    }
+
     let disposed = false;
     let socket: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    const isOperator = user.role === "field_operator";
+    const allowedZones = new Set(user.assigned_zones);
 
     async function fetchInitialLatest() {
       try {
-        const res = await fetch(`${API_URL}/api/v1/telemetry/latest`);
+        const res = await fetch(`${API_URL}/api/v1/telemetry/latest`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         if (!res.ok || disposed) return;
         const data = (await res.json()) as Record<string, TelemetryReading>;
-        setLatestByDevice((prev) => ({ ...prev, ...data }));
+        setLatestByDevice(data);
       } catch {
         // WebSocket reconnect will populate once backend is reachable
       }
@@ -70,7 +81,9 @@ export function useTelemetryStream(): TelemetryStreamState {
           ) {
             return;
           }
-          const readings = envelope.payload.readings;
+          const readings = isOperator
+            ? envelope.payload.readings.filter((r) => allowedZones.has(r.zone_id))
+            : envelope.payload.readings;
           if (readings.length === 0) return;
 
           setLastBatch(readings);
@@ -106,7 +119,7 @@ export function useTelemetryStream(): TelemetryStreamState {
       if (reconnectTimer !== null) clearTimeout(reconnectTimer);
       socket?.close();
     };
-  }, []);
+  }, [token, user]);
 
   return { latestByDevice, lastBatch, connectionState, lastUpdateAt };
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthProvider } from "@/components/auth/AuthProvider";
 import { AppHeader } from "@/components/layout/AppHeader";
 import "./globals.css";
 
@@ -15,9 +16,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen antialiased">
-        <AppHeader />
-
-        <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
+        <AuthProvider>
+          <AppHeader />
+          <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
+        </AuthProvider>
       </body>
     </html>
   );

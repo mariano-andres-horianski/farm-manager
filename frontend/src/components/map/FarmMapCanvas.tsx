@@ -19,6 +19,7 @@ interface FarmMapCanvasProps {
   devices: SimulatorDevice[];
   layerMode: MapLayerMode;
   selectedDeviceId: string | null;
+  canControl: boolean;
   onSelectDevice: (deviceId: string) => void;
   onSendCommand: (
     deviceId: string,
@@ -47,6 +48,7 @@ export function FarmMapCanvas({
   devices,
   layerMode,
   selectedDeviceId,
+  canControl,
   onSelectDevice,
   onSendCommand,
   busyDeviceId,
@@ -180,6 +182,7 @@ export function FarmMapCanvas({
                 <DeviceQuickControls
                   device={device}
                   busy={busyDeviceId === device.id}
+                  canControl={canControl}
                   onSendCommand={onSendCommand}
                 />
               </div>

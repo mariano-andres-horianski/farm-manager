@@ -7,6 +7,7 @@ import type {
 
 interface RuleListPanelProps {
   rules: AutomationRule[];
+  canManageRules: boolean;
   busyRuleId: string | null;
   evalResults: Record<string, RuleEvaluationResult>;
   onToggleEnabled: (rule: AutomationRule) => Promise<void>;
@@ -16,6 +17,7 @@ interface RuleListPanelProps {
 
 export function RuleListPanel({
   rules,
+  canManageRules,
   busyRuleId,
   evalResults,
   onToggleEnabled,
@@ -112,32 +114,38 @@ export function RuleListPanel({
                     : "Never triggered"}
                 </span>
 
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void onEvaluateNow(rule.id)}
-                    className="rounded-md border border-[#22313f] bg-[#121b24] px-2.5 py-1 font-medium text-slate-200 transition hover:border-slate-500 disabled:opacity-50"
-                  >
-                    Evaluate Now
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void onToggleEnabled(rule)}
-                    className="rounded-md border border-[#22313f] bg-[#121b24] px-2.5 py-1 font-medium text-slate-200 transition hover:border-slate-500 disabled:opacity-50"
-                  >
-                    {rule.enabled ? "Pause" : "Enable"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void onDeleteRule(rule.id)}
-                    className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
-                  >
-                    Delete
-                  </button>
-                </div>
+                {canManageRules ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void onEvaluateNow(rule.id)}
+                      className="rounded-md border border-[#22313f] bg-[#121b24] px-2.5 py-1 font-medium text-slate-200 transition hover:border-slate-500 disabled:opacity-50"
+                    >
+                      Evaluate Now
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void onToggleEnabled(rule)}
+                      className="rounded-md border border-[#22313f] bg-[#121b24] px-2.5 py-1 font-medium text-slate-200 transition hover:border-slate-500 disabled:opacity-50"
+                    >
+                      {rule.enabled ? "Pause" : "Enable"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void onDeleteRule(rule.id)}
+                      className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-slate-500">
+                    Read-only for Field Operator
+                  </span>
+                )}
               </div>
             </article>
           );

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.main import app
+from tests.conftest import get_auth_headers
 
 
 def test_health_endpoint() -> None:
@@ -48,7 +49,7 @@ def test_ingest_telemetry_requires_valid_api_key_and_updates_shadow() -> None:
         assert ok.status_code == 200
         assert ok.json()["accepted"] == 1
 
-        latest = client.get("/api/v1/telemetry/latest")
+        latest = client.get("/api/v1/telemetry/latest", headers=get_auth_headers(client))
         assert latest.status_code == 200
         data = latest.json()
         assert "soil-north-01" in data

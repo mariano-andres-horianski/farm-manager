@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { TelemetryDeviceTable } from "@/components/telemetry/TelemetryDeviceTable";
 import { TelemetryKpiBar } from "@/components/telemetry/TelemetryKpiBar";
 import { TelemetryTimeSeriesChart } from "@/components/telemetry/TelemetryTimeSeriesChart";
@@ -26,6 +27,7 @@ const DEFAULT_DEVICE_ORDER = [
 ];
 
 export function TelemetryDashboardView() {
+  const { token, user } = useAuth();
   const { latestByDevice, lastBatch, connectionState } = useTelemetryStream();
 
   const [selectedDeviceId, setSelectedDeviceId] =
@@ -54,8 +56,17 @@ export function TelemetryDashboardView() {
     if (orderedReadings.length > 0) {
       return orderedReadings.map((r) => r.device_id);
     }
+    if (user?.role === "field_operator") {
+      return ["soil-north-01", "irrig-north-01", "gh-alpha-01"];
+    }
     return DEFAULT_DEVICE_ORDER;
-  }, [orderedReadings]);
+  }, [orderedReadings, user?.role]);
+
+  useEffect(() => {
+    if (deviceIds.length > 0 && !deviceIds.includes(selectedDeviceId)) {
+      setSelectedDeviceId(deviceIds[0]);
+    }
+  }, [deviceIds, selectedDeviceId]);
 
   const activeDeviceReading = latestByDevice[selectedDeviceId];
   const availableMetrics = useMemo(() => {
@@ -76,8 +87,11 @@ export function TelemetryDashboardView() {
   }, [availableMetrics, selectedMetric]);
 
   const fetchSummary = useCallback(async () => {
+    if (!token) return;
     try {
-      const res = await fetch(`${API_URL}/api/v1/telemetry/summary`);
+      const res = await fetch(`${API_URL}/api/v1/telemetry/summary`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (!res.ok) throw new Error(`Summary returned HTTP ${res.status}`);
       const data = (await res.json()) as TelemetrySummaryResponse;
       setSummary(data);
@@ -87,9 +101,10 @@ export function TelemetryDashboardView() {
         err instanceof Error ? err.message : "Failed to load telemetry summary",
       );
     }
-  }, []);
+  }, [token]);
 
   const fetchHistory = useCallback(async () => {
+    if (!token) return;
     setHistoryLoading(true);
     try {
       const params = new URLSearchParams({
@@ -99,6 +114,9 @@ export function TelemetryDashboardView() {
       });
       const res = await fetch(
         `${API_URL}/api/v1/telemetry/history?${params.toString()}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
       );
       if (!res.ok) throw new Error(`History returned HTTP ${res.status}`);
       const data = (await res.json()) as TelemetryHistoryResponse;
@@ -111,7 +129,7 @@ export function TelemetryDashboardView() {
     } finally {
       setHistoryLoading(false);
     }
-  }, [selectedDeviceId, windowRange]);
+  }, [selectedDeviceId, token, windowRange]);
 
   useEffect(() => {
     void fetchHistory();

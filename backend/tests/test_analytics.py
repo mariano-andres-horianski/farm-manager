@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.main import app
+from tests.conftest import get_auth_headers
 
 
 def test_analytics_overview_and_csv_pdf_exports() -> None:
@@ -87,7 +88,12 @@ def test_analytics_overview_and_csv_pdf_exports() -> None:
             )
             assert resp.status_code == 200
 
-        overview_resp = client.get("/api/v1/analytics/overview", params={"range": "24h"})
+        auth_headers = get_auth_headers(client)
+        overview_resp = client.get(
+            "/api/v1/analytics/overview",
+            params={"range": "24h"},
+            headers=auth_headers,
+        )
         assert overview_resp.status_code == 200
         overview = overview_resp.json()
         assert overview["total_readings"] == 12
@@ -96,14 +102,22 @@ def test_analytics_overview_and_csv_pdf_exports() -> None:
         assert len(overview["buckets"]) >= 4
         assert len(overview["zones"]) == 3
 
-        csv_resp = client.get("/api/v1/reports/export.csv", params={"range": "24h"})
+        csv_resp = client.get(
+            "/api/v1/reports/export.csv",
+            params={"range": "24h"},
+            headers=auth_headers,
+        )
         assert csv_resp.status_code == 200
         assert "text/csv" in csv_resp.headers["content-type"]
         lines = csv_resp.text.strip().splitlines()
         assert lines[0].startswith("bucket,zone_id,device_id,family,reading_count")
         assert len(lines) >= 5
 
-        pdf_resp = client.get("/api/v1/reports/export.pdf", params={"range": "24h"})
+        pdf_resp = client.get(
+            "/api/v1/reports/export.pdf",
+            params={"range": "24h"},
+            headers=auth_headers,
+        )
         assert pdf_resp.status_code == 200
         assert "application/pdf" in pdf_resp.headers["content-type"]
         assert pdf_resp.content.startswith(b"%PDF-")

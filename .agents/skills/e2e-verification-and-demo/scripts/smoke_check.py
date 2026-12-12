@@ -10,17 +10,23 @@ BACKEND_PORT = os.environ.get("BACKEND_PORT", "8010")
 SIMULATOR_PORT = os.environ.get("SIMULATOR_PORT", "8011")
 FRONTEND_PORT = os.environ.get("FRONTEND_PORT", "3001")
 
-CHECKS = [
-    ("Backend Health", f"http://localhost:{BACKEND_PORT}/health"),
-    ("Simulator Health", f"http://localhost:{SIMULATOR_PORT}/health"),
-    ("Simulator Devices", f"http://localhost:{SIMULATOR_PORT}/api/v1/devices"),
-    ("Backend Latest Telemetry", f"http://localhost:{BACKEND_PORT}/api/v1/telemetry/latest"),
-    ("Frontend Root", f"http://localhost:{FRONTEND_PORT}/"),
-]
+
+def get_demo_token() -> str:
+    url = f"http://localhost:{BACKEND_PORT}/api/v1/auth/demo-login"
+    body = json.dumps({"role": "admin"}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+        return str(payload["access_token"])
 
 
-def check_url(name: str, url: str) -> bool:
-    req = urllib.request.Request(url, method="GET")
+def check_url(name: str, url: str, headers: dict[str, str] | None = None) -> bool:
+    req = urllib.request.Request(url, headers=headers or {}, method="GET")
     try:
         with urllib.request.urlopen(req, timeout=5) as resp:
             status = resp.status
@@ -46,7 +52,27 @@ def check_url(name: str, url: str) -> bool:
 
 
 def main() -> int:
-    results = [check_url(name, url) for name, url in CHECKS]
+    try:
+        token = get_demo_token()
+        print("[PASS] Demo Auth Login (admin) -> HTTP 200")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[FAIL] Demo Auth Login -> {exc}", file=sys.stderr)
+        return 1
+
+    auth_headers = {"Authorization": f"Bearer {token}"}
+    checks = [
+        ("Backend Health", f"http://localhost:{BACKEND_PORT}/health", None),
+        ("Simulator Health", f"http://localhost:{SIMULATOR_PORT}/health", None),
+        ("Simulator Devices", f"http://localhost:{SIMULATOR_PORT}/api/v1/devices", None),
+        (
+            "Backend Latest Telemetry",
+            f"http://localhost:{BACKEND_PORT}/api/v1/telemetry/latest",
+            auth_headers,
+        ),
+        ("Frontend Root", f"http://localhost:{FRONTEND_PORT}/", None),
+    ]
+
+    results = [check_url(name, url, hdrs) for name, url, hdrs in checks]
     if all(results):
         print("All AgriPulse smoke checks passed.")
         return 0

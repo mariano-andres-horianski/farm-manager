@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.main import app
+from tests.conftest import get_auth_headers
 
 
 def test_telemetry_history_and_summary_endpoints() -> None:
@@ -46,9 +47,11 @@ def test_telemetry_history_and_summary_endpoints() -> None:
             resp = client.post("/api/v1/ingest/telemetry", json=batch, headers=headers)
             assert resp.status_code == 200
 
+        auth_headers = get_auth_headers(client)
         history_resp = client.get(
             "/api/v1/telemetry/history",
             params={"device_id": "soil-north-01", "window": "15m"},
+            headers=auth_headers,
         )
         assert history_resp.status_code == 200
         history = history_resp.json()
@@ -57,7 +60,7 @@ def test_telemetry_history_and_summary_endpoints() -> None:
         moistures = [p["metrics"]["moisture_pct"] for p in history["points"]]
         assert moistures == [31.0, 32.0, 33.0]
 
-        summary_resp = client.get("/api/v1/telemetry/summary")
+        summary_resp = client.get("/api/v1/telemetry/summary", headers=auth_headers)
         assert summary_resp.status_code == 200
         summary = summary_resp.json()
         assert summary["total_devices"] == 3

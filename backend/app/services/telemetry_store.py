@@ -192,9 +192,17 @@ class TelemetryStore:
             points=points,
         )
 
-    async def get_summary(self) -> TelemetrySummaryResponse:
+    async def get_summary(
+        self,
+        allowed_zones: set[str] | None = None,
+    ) -> TelemetrySummaryResponse:
         """Compute fleet-wide KPIs from latest shadows and persisted reading count."""
-        readings = list(self.latest.values())
+        all_readings = list(self.latest.values())
+        readings = (
+            [r for r in all_readings if r.zone_id in allowed_zones]
+            if allowed_zones is not None
+            else all_readings
+        )
         online_count = sum(1 for r in readings if r.status == DeviceStatus.ONLINE)
         fault_count = sum(1 for r in readings if r.status == DeviceStatus.FAULT)
         offline_count = sum(1 for r in readings if r.status == DeviceStatus.OFFLINE)
@@ -209,7 +217,10 @@ class TelemetryStore:
         )
 
         cistern = self.latest.get("cistern-01")
-        cistern_level = cistern.metrics.get("level_pct") if cistern else None
+        if cistern is not None and (allowed_zones is None or cistern.zone_id in allowed_zones):
+            cistern_level = cistern.metrics.get("level_pct")
+        else:
+            cistern_level = None
 
         soil_moistures = [
             r.metrics["moisture_pct"]

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.main import app
+from tests.conftest import get_auth_headers
 
 
 def _attach_spy_dispatcher(calls: list[tuple[str, str, bool | float | str | None]]) -> None:
@@ -24,8 +25,9 @@ def test_seeded_rules_and_closed_loop_cooldown_dedup() -> None:
 
     with TestClient(app) as client:
         _attach_spy_dispatcher(dispatched)
+        auth_headers = get_auth_headers(client)
 
-        rules_resp = client.get("/api/v1/rules")
+        rules_resp = client.get("/api/v1/rules", headers=auth_headers)
         assert rules_resp.status_code == 200
         assert len(rules_resp.json()) == 5
 
@@ -60,7 +62,7 @@ def test_seeded_rules_and_closed_loop_cooldown_dedup() -> None:
         assert r2.status_code == 200
         assert len(dispatched) == 1
 
-        alerts = client.get("/api/v1/alerts").json()
+        alerts = client.get("/api/v1/alerts", headers=auth_headers).json()
         auto_alerts = [a for a in alerts if a["rule_id"] == "auto-irrigate-north"]
         assert len(auto_alerts) == 1
         assert auto_alerts[0]["status"] == "OPEN"
@@ -72,10 +74,12 @@ def test_cistern_dry_run_interlock_blocks_open_valve() -> None:
 
     with TestClient(app) as client:
         _attach_spy_dispatcher(dispatched)
+        auth_headers = get_auth_headers(client)
 
         # Create a rule WITHOUT explicit interlocks to verify mandatory hardware guard
         create_resp = client.post(
             "/api/v1/rules",
+            headers=auth_headers,
             json={
                 "name": "Force Irrigate Without Explicit Interlock",
                 "source_device_id": "soil-north-01",
@@ -120,7 +124,7 @@ def test_cistern_dry_run_interlock_blocks_open_valve() -> None:
         # Command MUST NOT be dispatched while cistern < 15%
         assert dispatched == []
 
-        alerts = client.get("/api/v1/alerts").json()
+        alerts = client.get("/api/v1/alerts", headers=auth_headers).json()
         blocked = [a for a in alerts if a["rule_id"] == rule_id]
         assert len(blocked) == 1
         assert blocked[0]["severity"] == "critical"
@@ -133,6 +137,7 @@ def test_pipe_leak_alert_lifecycle_and_rule_crud_and_ws() -> None:
 
     with TestClient(app) as client:
         _attach_spy_dispatcher(dispatched)
+        auth_headers = get_auth_headers(client)
 
         with client.websocket_connect("/ws/telemetry") as ws:
             resp = client.post(
@@ -158,12 +163,17 @@ def test_pipe_leak_alert_lifecycle_and_rule_crud_and_ws() -> None:
             event_types = {e["type"] for e in events}
             assert event_types == {"telemetry.update", "command.status", "alert.triggered"}
 
-        alerts = client.get("/api/v1/alerts", params={"severity": "critical"}).json()
+        alerts = client.get(
+            "/api/v1/alerts",
+            params={"severity": "critical"},
+            headers=auth_headers,
+        ).json()
         leak_alert = next(a for a in alerts if a["rule_id"] == "detect-pipe-leak")
 
         ack = client.post(
             f"/api/v1/alerts/{leak_alert['id']}/acknowledge",
             json={"note": "Inspecting north manifold gasket"},
+            headers=auth_headers,
         )
         assert ack.status_code == 200
         assert ack.json()["status"] == "ACKNOWLEDGED"
@@ -172,6 +182,7 @@ def test_pipe_leak_alert_lifecycle_and_rule_crud_and_ws() -> None:
         resolved = client.post(
             f"/api/v1/alerts/{leak_alert['id']}/resolve",
             json={"note": "Replaced coupling"},
+            headers=auth_headers,
         )
         assert resolved.status_code == 200
         assert resolved.json()["status"] == "RESOLVED"
@@ -188,13 +199,18 @@ def test_pipe_leak_alert_lifecycle_and_rule_crud_and_ws() -> None:
                 "cooldown_seconds": 60,
                 "severity": "warning",
             },
+            headers=auth_headers,
         )
         assert created.status_code == 201
         cid = created.json()["id"]
 
-        patched = client.patch(f"/api/v1/rules/{cid}", json={"enabled": False})
+        patched = client.patch(
+            f"/api/v1/rules/{cid}",
+            json={"enabled": False},
+            headers=auth_headers,
+        )
         assert patched.status_code == 200
         assert patched.json()["enabled"] is False
 
-        deleted = client.delete(f"/api/v1/rules/{cid}")
+        deleted = client.delete(f"/api/v1/rules/{cid}", headers=auth_headers)
         assert deleted.status_code == 204
