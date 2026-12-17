@@ -31,6 +31,11 @@
    docker compose up --build
    ```
 
+## Documentation
+- System architecture overview & diagrams: [ARCHITECTURE.md](./ARCHITECTURE.md)
+- Architecture Decision Records (ADRs 0001–0009): [docs/adr/README.md](./docs/adr/README.md)
+- IEEE 830 / ISO 29148 requirements specification: [SRS.md](./SRS.md)
+
 ## Workspace Agent Customizations
 - Always-on project rules and architectural invariants: [AGENTS.md](./AGENTS.md)
 - On-demand Antigravity agent skills: `.agents/skills/`
